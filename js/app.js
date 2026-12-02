@@ -29,7 +29,7 @@
   const NT = new Set(['mgf']); // not tested this midterm
   const NONE = 'None of These';
   const LET = 'ABCDEF';
-  const SETS = { quiz: 'Quiz 1', pop: 'Pop quiz', hw: 'Homework', rev: 'W6 review', tut: 'Tutorial', lec: 'Lecture' };
+  const SETS = { quiz: 'Quizzes & midterm', pop: 'Pop quiz', hw: 'Homework', rev: 'W6 review', tut: 'Tutorial', lec: 'Lecture', fin: 'Final practice' };
   const isNT = (q) => NT.has(q.m[0]);
 
   function rng(seed) { // mulberry32
@@ -112,6 +112,7 @@
   /* ---------- prefs ---------- */
   const prefs = Object.assign({ mode: 'study', weeks: WEEKS.map((w) => w.id), sets: Object.keys(SETS), count: 15, mfirst: true, nt: false }, store.get('prefs', {}));
   const savePrefs = () => store.set('prefs', prefs);
+  if (prefs.v !== 2) { prefs.weeks = WEEKS.map((w) => w.id); prefs.sets = Object.keys(SETS); prefs.v = 2; savePrefs(); } // Weeks 8-12 added
   const pool = () => QS.filter((q) => prefs.weeks.includes(q.wk) && prefs.sets.includes(q.set) && (prefs.nt || !isNT(q)));
   function balancedPick(list, n, r) {
     const by = {}; shuffle(list, r).forEach((q) => (by[q.wk] = by[q.wk] || []).push(q));
@@ -129,7 +130,7 @@
     const r = parts[0] || 'home';
     const nav = { practice: 'home', method: 'notes' };
     document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === (nav[r] || r)));
-    const views = { home: viewHome, cram: viewCram, endless: viewEndless,finder: viewFinder, spot: viewSpot, notes: viewNotes, method: viewMethod, bank: viewBank, practice: viewPractice, drills: viewDrills, mock: viewMock, sheet: viewSheet, progress: viewProgress };
+    const views = { home: viewHome, cram: viewCram, endless: viewEndless,finder: viewFinder, spot: viewSpot, notes: viewNotes, method: viewMethod, bank: viewBank, papers: viewPapers, practice: viewPractice, drills: viewDrills, mock: viewMock, sheet: viewSheet, progress: viewProgress };
     (views[r] || viewHome)(parts[1]);
     window.scrollTo(0, 0);
   }
@@ -141,18 +142,19 @@
     const p = pool(), n = Math.min(prefs.count === 'all' ? p.length : prefs.count, p.length);
     const seen = Object.keys(mhist).reduce((s, k) => s + mhist[k].c + mhist[k].w, 0), mok = Object.keys(mhist).reduce((s, k) => s + mhist[k].c, 0);
     $app.innerHTML = `
-<div class="eyebrow">Revision desk · Weeks 1–5</div>
+<div class="eyebrow">Revision desk · Weeks 1–5 + 8–12</div>
 <h1>Name the method, then the number.</h1>
-<p class="lede">${QS.length} questions from your Quiz 1, pop quizzes, homework, tutorials, lectures and the Week 6 review — every one tagged with the method it needs and the exact phrases that give it away. Plus ${Object.keys(GEN).length} random generators, a decision tree, and an 18-question mock.</p>
+<p class="lede">${QS.length} questions from your Quiz 1, pop quizzes, homework, tutorials, lectures, the Week 6 review and new final-style practice — every one tagged with the method it needs and the exact phrases that give it away. Plus ${Object.keys(GEN).length} random generators, a decision tree, and midterm and final mocks.</p>
 <div class="grid">
  <div>
   <section class="card">
    <div class="card-h"><h2>Train method recognition</h2><span class="step">01 / SPOT</span></div>
    <div class="modes">
     <button class="mode" data-act="goto" data-v="#/endless"><span class="ic">∞</span><b>Endless practice</b><span>Every question, over and over. Wrong ones come back in 3; fresh-number versions mixed in.</span><span class="tag">Keep going</span></button>
+    <button class="mode" data-act="goto" data-v="#/papers"><span class="ic">▤</span><b>Past papers</b><span>All homework + quiz questions together. Choose weeks, see the common question types, drill them.</span><span class="tag">Familiarise</span></button>
     <button class="mode" data-act="goto" data-v="#/spot"><span class="ic">◎</span><b>Spot the method</b><span>Read only the question. Pick the method in seconds. The give-away phrases light up after.</span><span class="tag">Fast</span></button>
-    <button class="mode on" data-act="goto" data-v="#/cram"><span class="ic">⚑</span><b>Cram: 1 day left</b><span>The 10 question shapes, the first line to write for each, and today's timetable.</span><span class="tag">Start here</span></button>
-    <button class="mode" data-act="goto" data-v="#/mock"><span class="ic">▣</span><b>Mock midterm</b><span>18 MCQ, 1 h 30, Weeks 1–5, no MGF. Graded by question AND method.</span><span class="tag">Exam</span></button>
+    <button class="mode on" data-act="goto" data-v="#/cram"><span class="ic">⚑</span><b>Cram: 1 day left</b><span>The ${CRAM.length} question shapes (8 new for Weeks 8–12), the first line to write for each, and today's timetable.</span><span class="tag">Start here</span></button>
+    <button class="mode" data-act="goto" data-v="#/mock"><span class="ic">▣</span><b>Mock exam</b><span>Final: 20 MCQ, 1 h 30, Weeks 1–5 + 8–12 (most on 8–12), no MGF. Midterm papers still there.</span><span class="tag">Exam</span></button>
    </div>
   </section>
   <section class="card">
@@ -172,10 +174,10 @@
  </div>
  <aside>
   <div class="side">
-   <div class="eyebrow">Midterm test</div>
-   <h2>CSD3241 · Weeks 1–5</h2>
-   <dl class="kv"><dt>When</dt><dd>Tue 13 Oct 2026, 1:10–2:40 pm</dd><dt>Venue</dt><dd>E2 lab — arrive early</dd><dt>Duration</dt><dd>90 min</dd><dt>Format</dt><dd>15–20 MCQ, lab computers (SEB)</dd><dt>Sheet</dt><dd>Formula sheet provided</dd></dl>
-   <ul class="checks"><li>Weeks 1–5 lecture material</li><li>MGFs will <b>not</b> be tested</li><li>"None of These" is often right — compute, don't guess</li><li>E2 lab · check your seat · arrive before 1:10</li></ul>
+   <div class="eyebrow">Final quiz</div>
+   <h2>CSD3241 · Weeks 1–5 + 8–12</h2>
+   <dl class="kv"><dt>When</dt><dd>Thu 3 Dec 2026, 1:00–3:00 pm slot</dd><dt>Venue</dt><dd>E2-08-02 — arrive early</dd><dt>Duration</dt><dd>90 min</dd><dt>Format</dt><dd>MCQ, one best answer</dd><dt>Given</dt><dd>Formula sheet + statistical tables (normal, t)</dd></dl>
+   <ul class="checks"><li><b>More emphasis on Weeks 8–12</b>: joint tables, regression, CLT, CIs, t-tests</li><li>MGFs will <b>not</b> be tested</li><li>Practise the normal table and picking the right t column</li><li>"None of These" is often right — compute, don't guess</li></ul>
   </div>
   <div class="card" style="margin-top:18px">
    <div class="eyebrow">Method recognition</div>
@@ -186,7 +188,7 @@
    <p><a href="#/notes/w1">Method notes</a> · <a href="#/bank">Question bank</a> · <a href="#/drills">Random drills</a> · <a href="#/sheet">Formula sheet</a></p></div>
  </aside>
 </div>
-<p class="foot">Built from the CSD3241 Week 1–6 slides, tutorials, homework and quiz reviews. Answers were re-computed; where the Moodle key differs from a naive reading (e.g. Quiz 1 Q5, Q9), the solution explains why.</p>`;
+<p class="foot">Built from the CSD3241 Week 1–12 slides, tutorials, homework and quiz reviews. Week 9 pop-quiz answers were not shown on Moodle, so they are worked out here. Answers were re-computed; where the Moodle key differs from a naive reading (e.g. Quiz 1 Q5, Q9), the solution explains why.</p>`;
   }
 
   /* ========== CRAM (1-day plan) ========== */
@@ -268,9 +270,9 @@ ${answered ? `<div class="explain ${ok ? 'good' : 'bad'}"><b>${ok ? 'Correct.' :
   }
 
   function viewCram() {
-    $app.innerHTML = `<div class="eyebrow">Cram · exam tomorrow</div><h1>10 shapes. Learn the first line of each.</h1>
+    $app.innerHTML = `<div class="eyebrow">Cram · exam tomorrow</div><h1>${CRAM.length} shapes. Learn the first line of each.</h1>
 <div class="row"><a class="btn" href="#/endless">∞ Endless practice — just keep doing questions →</a></div>
-<p class="lede">You have done these questions before — what's missing is knowing how to <i>start</i>. Almost every quiz and homework question is one of these 10 shapes. Learn each trigger and skeleton; the rest is arithmetic.</p>
+<p class="lede">You have done these questions before — what's missing is knowing how to <i>start</i>. Almost every quiz and homework question is one of these ${CRAM.length} shapes (1–10 midterm, 11–18 Weeks 8–12). Learn each trigger and skeleton; the rest is arithmetic.</p>
 <div class="grid"><div>
 ${CRAM.map((t) => {
       const p = cramPool(t), seen = p.filter((q) => hist[q.id]), ok = seen.filter((q) => hist[q.id].last).length, ex = bySrc(t.ex);
@@ -284,7 +286,7 @@ ${CRAM.map((t) => {
     }).join('')}</div>
 <aside><div class="side"><div class="eyebrow">Today's timetable</div>
 ${PLAN.map(([id, h, d]) => `<label class="plan"><input type="checkbox" data-act="cram-tick" data-v="${id}" ${cramDone[id] ? 'checked' : ''}><span><b>${h}</b><br>${d}</span></label>`).join('')}
-<p class="step">${PLAN.filter(([id]) => cramDone[id]).length}/${PLAN.length} blocks · ${CRAM.filter((t) => cramDone['c' + t.n]).length}/10 skeletons memorised</p></div>
+<p class="step">${PLAN.filter(([id]) => cramDone[id]).length}/${PLAN.length} blocks · ${CRAM.filter((t) => cramDone['c' + t.n]).length}/${CRAM.length} skeletons memorised</p></div>
 <div class="card" style="margin-top:18px"><div class="eyebrow">In the exam</div>${ROUTINE}</div></aside></div>`;
   }
 
@@ -404,6 +406,55 @@ ${o ? `<div class="explain"><b>Answer:</b> ${q.ans}${q.steps}</div>` : ''}</div>
 <div style="max-width:900px">${list.map(bankItem).join('')}</div>`;
   }
 
+  /* ========== PAST PAPERS (homework + in-class quizzes) ========== */
+  const PAPER_SETS = ['hw', 'quiz', 'pop'];
+  const PAPER_ORDER = ['Pop Quiz W2', 'Pop Quiz W3', 'Quiz 1', 'Midterm', 'Pop Quiz W9', 'Pop Quiz W10', 'Quiz 2'];
+  const paperOf = (q) => q.src.replace(/ Q\d.*$/, '');
+  const paperRank = (p) => { const i = PAPER_ORDER.indexOf(p); return i >= 0 ? i : 100 + +((p.match(/\d+/) || [0])[0]); };
+  const qnum = (q) => +((q.src.match(/Q(\d+)/) || [0, 0])[1]);
+  const byQnum = (a, b) => qnum(a) - qnum(b);
+  const PAPER_WEEKS = WEEKS.filter((w) => QS.some((q) => PAPER_SETS.includes(q.set) && q.wk === w.id)).map((w) => w.id);
+  const PP = Object.assign({ wks: PAPER_WEEKS.slice(), view: 'types' }, store.get('papers', {}), { open: {} });
+  PP.wks = PP.wks.filter((w) => PAPER_WEEKS.includes(w));
+  const saveP = () => store.set('papers', { wks: PP.wks, view: PP.view });
+  const paperPool = () => QS.filter((q) => PAPER_SETS.includes(q.set) && PP.wks.includes(q.wk) && !isNT(q));
+  function viewPapers() {
+    const list = paperPool();
+    const byM = {}; list.forEach((q) => (byM[q.m[0]] = byM[q.m[0]] || []).push(q));
+    const types = Object.keys(byM).sort((a, b) => byM[b].length - byM[a].length || MT[a].wk.localeCompare(MT[b].wk));
+    const byP = {}; list.forEach((q) => (byP[paperOf(q)] = byP[paperOf(q)] || []).push(q));
+    const papers = Object.keys(byP).sort((a, b) => paperRank(a) - paperRank(b));
+    const done = (qs) => qs.filter((q) => hist[q.id] && hist[q.id].last).length;
+    const wkBtn = (w) => `<button class="${PP.wks.includes(w) ? 'on' : ''}" data-act="pp-wk" data-v="${w}">${WK[w].week}</button>`;
+    const typeRow = (id) => {
+      const qs = byM[id], m = MT[id];
+      const srcs = [...new Set(qs.map(paperOf))].sort((a, b) => paperRank(a) - paperRank(b));
+      const cues = [...new Set(qs.flatMap((q) => q.cue || []))].slice(0, 4);
+      return `<div class="rev"><div class="qmeta"><span class="pill">${qs.length}×</span><span class="pill">${WK[m.wk].week}</span><b>${m.name}</b></div>
+<p style="margin:6px 0">${m.short}</p>
+<p class="step" style="margin:4px 0">Seen in: ${srcs.join(' · ')}</p>
+${cues.length ? `<p style="margin:4px 0">Give-away phrases: ${cues.map((c) => `<mark>${esc(c)}</mark>`).join(' ')}</p>` : ''}
+<div class="row"><button class="btn sm" data-act="pp-type" data-v="${id}">Practise these ${qs.length} →</button><a class="btn ghost sm" href="#/method/${id}">How to do it</a><span class="step">${done(qs)}/${qs.length} right last time</span></div></div>`;
+    };
+    const paperRow = (p) => {
+      const qs = byP[p].slice().sort(byQnum);
+      return `<div class="rev"><div class="qmeta"><b>${p}</b><span class="pill">${qs.length} qs</span><span class="step">${done(qs)}/${qs.length} right last time</span></div>
+<div class="row"><button class="btn sm" data-act="pp-paper" data-v="${p}">Do this paper →</button><button class="btn ghost sm" data-act="pp-open" data-v="${p}">${PP.open[p] ? 'Hide' : 'Show'} questions &amp; answers</button></div>
+${PP.open[p] ? qs.map(bankItem).join('') : ''}</div>`;
+    };
+    $app.innerHTML = `<div class="eyebrow">Past papers · homework + in-class quizzes</div><h1>Every homework and quiz question in one place.</h1>
+<p class="lede">All your homework, pop quizzes, Quiz 1, the midterm and Quiz 2. Pick the weeks, see which question types keep coming back, then drill them until the method is automatic.</p>
+<section class="card"><div class="card-h"><h2>Weeks to include</h2><span class="step">${list.length} questions</span></div>
+<div class="row"><div class="seg">${PAPER_WEEKS.map(wkBtn).join('')}</div></div>
+<div class="row"><button class="btn ghost sm" data-act="pp-wks" data-v="all">All weeks</button><button class="btn ghost sm" data-act="pp-wks" data-v="mid">Weeks 1–5</button><button class="btn ghost sm" data-act="pp-wks" data-v="fin">Weeks 8–12</button><button class="btn ghost sm" data-act="pp-wks" data-v="none">Clear</button></div>
+<div class="row"><button class="btn" data-act="pp-all" ${list.length ? '' : 'disabled'}>Practise all ${list.length}, shuffled →</button><button class="btn ghost" data-act="pp-timed" ${list.length ? '' : 'disabled'}>Timed set of ${Math.min(20, list.length)} (5 min each)</button></div>
+<p class="step">You name the method first, then answer. Every answer shows the full working.</p></section>
+<div class="row"><div class="seg"><button class="${PP.view === 'types' ? 'on' : ''}" data-act="pp-view" data-v="types">By question type (${types.length})</button><button class="${PP.view === 'papers' ? 'on' : ''}" data-act="pp-view" data-v="papers">By paper (${papers.length})</button></div></div>
+<div style="max-width:900px">${!list.length ? '<div class="empty">Pick at least one week.</div>' : PP.view === 'types'
+    ? '<p class="lede">Most frequent first. A type that shows up 5+ times in your homework and quizzes is likely in the exam.</p>' + types.map(typeRow).join('')
+    : papers.map(paperRow).join('')}</div>`;
+  }
+
   /* ========== PRACTICE SESSION ========== */
   let S = store.get('sess', null);
   if (S && S.ids && S.ids.some((id) => !QQ[id])) S = null;
@@ -517,17 +568,23 @@ ${needM ? '' : `<form data-act="dr-check" class="row"><input type="text" id="dri
   }
 
   /* ========== MOCK EXAM ========== */
-  const MQUOTA = { w1: 3, w2: 4, w3: 5, w4: 3, w5: 3 };
+  /* two exam formats; quotas are MCQs per week */
+  const EXAMS = {
+    fin: { name: 'Final', weeks: 'Weeks 1–5 + 8–12', q: { w1: 1, w2: 2, w3: 1, w4: 1, w5: 1, w8: 3, w9: 3, w10: 3, w11: 2, w12: 3 }, seeds: [['A', 44], ['B', 55], ['C', 66]] },
+    mid: { name: 'Midterm', weeks: 'Weeks 1–5', q: { w1: 3, w2: 4, w3: 5, w4: 3, w5: 3 }, seeds: [['A', 11], ['B', 22], ['C', 33]] }
+  };
+  const nQ = (ex) => Object.values(EXAMS[ex].q).reduce((a, b) => a + b, 0);
+  let mockExam = store.get('mockExam', 'fin'); if (!EXAMS[mockExam]) mockExam = 'fin';
   const MTIME = 5400;
   let M = store.get('mock', null);
   if (M && M.ids && M.ids.some((id) => !QQ[id])) M = null;
   const saveM = () => store.set('mock', M);
-  function buildPaper(seed) {
-    const r = rng(seed); const ids = [];
-    WEEKS.forEach((w) => {
-      const cand = shuffle(QS.filter((q) => q.kind === 'mcq' && q.wk === w.id && !isNT(q)), r), used = new Set();
-      cand.forEach((q) => { if (ids.filter((x) => QQ[x].wk === w.id).length < MQUOTA[w.id] && !used.has(q.m[0])) { ids.push(q.id); used.add(q.m[0]); } });
-      cand.forEach((q) => { if (ids.filter((x) => QQ[x].wk === w.id).length < MQUOTA[w.id] && !ids.includes(q.id)) ids.push(q.id); });
+  function buildPaper(seed, exam) {
+    const r = rng(seed); const ids = [], MQUOTA = EXAMS[exam].q;
+    Object.keys(MQUOTA).forEach((wid) => {
+      const cand = shuffle(QS.filter((q) => q.kind === 'mcq' && q.wk === wid && !isNT(q)), r), used = new Set();
+      cand.forEach((q) => { if (ids.filter((x) => QQ[x].wk === wid).length < MQUOTA[wid] && !used.has(q.m[0])) { ids.push(q.id); used.add(q.m[0]); } });
+      cand.forEach((q) => { if (ids.filter((x) => QQ[x].wk === wid).length < MQUOTA[wid] && !ids.includes(q.id)) ids.push(q.id); });
     });
     const order = {}; ids.forEach((id) => (order[id] = optionOrder(QQ[id], r)));
     return { ids: shuffle(ids, r), order };
@@ -536,11 +593,13 @@ ${needM ? '' : `<form data-act="dr-check" class="row"><input type="text" id="dri
     if (M && !M.done) return mockQuestion();
     if (M && M.done) return mockResults();
     const h = store.get('mockHist', []);
-    $app.innerHTML = `<div class="eyebrow">Mock midterm</div><h1>Sit the real format.</h1>
-<p class="lede">18 multiple-choice questions from your past quizzes and homework, spread over Weeks 1–5 (MGF questions left out), 1 h 30 min. Flag and come back. After submitting you see your score by week and by method.</p>
+    const X = EXAMS[mockExam], nq = nQ(mockExam);
+    $app.innerHTML = `<div class="eyebrow">Mock ${X.name.toLowerCase()}</div><h1>Sit the real format.</h1>
+<p class="lede">${nq} multiple-choice questions spread over ${X.weeks}${mockExam === 'fin' ? ' (14 from Weeks 8–12, matching the "more emphasis on Weeks 8–12" note)' : ''}, MGF questions left out, 1 h 30 min. Flag and come back. After submitting you see your score by week and by method.</p>
+<div class="row"><div class="seg">${Object.keys(EXAMS).map((k) => `<button class="${k === mockExam ? 'on' : ''}" data-act="mock-exam" data-v="${k}">${EXAMS[k].name} · ${EXAMS[k].weeks}</button>`).join('')}</div></div>
 <div class="grid"><div class="card"><h2>Choose a paper</h2><p>Papers A–C are fixed so you can retake them. Random draws a new mix.</p>
-<div class="modes">${[['A', 11], ['B', 22], ['C', 33]].map(([n, s]) => `<button class="mode" data-act="mock-start" data-v="${s}" data-n="Paper ${n}"><span class="ic">▣</span><b>Paper ${n}</b><span>18 MCQ · 1:30:00</span><span class="tag">Fixed</span></button>`).join('')}</div>
-<div class="row"><button class="btn" data-act="mock-start" data-v="rand" data-n="Random paper">Random paper →</button></div></div>
+<div class="modes">${X.seeds.map(([n, s]) => `<button class="mode" data-act="mock-start" data-v="${s}" data-n="${X.name} paper ${n}"><span class="ic">▣</span><b>${X.name} paper ${n}</b><span>${nq} MCQ · 1:30:00</span><span class="tag">Fixed</span></button>`).join('')}</div>
+<div class="row"><button class="btn" data-act="mock-start" data-v="rand" data-n="${X.name} random paper">Random paper →</button></div></div>
 <aside class="side"><div class="eyebrow">Routine for every question</div>${ROUTINE}<div class="eyebrow" style="margin-top:12px">Exam tips</div><ul class="checks"><li>~5 min per question — name the method in the first 15 s</li><li>Conditional? write P(A∩B)/P(B) before any numbers</li><li>Convert λ to the asked time window</li><li>"None of These" is right surprisingly often — finish the arithmetic</li><li>Use the formula sheet's z-table: round z to 2 dp</li></ul>
 ${h.length ? `<h3>Past attempts</h3>${h.slice(-6).reverse().map((x) => `<p class="step">${x.name} · ${x.score}/${x.n} · ${new Date(x.at).toLocaleDateString()}</p>`).join('')}` : ''}</aside></div>`;
   }
@@ -588,7 +647,10 @@ ${M.i < M.ids.length - 1 ? '<button class="btn" data-act="mock-next">Next →</b
 <section class="card noprint" style="margin-top:20px"><h2>z-table lookup</h2>
 <div class="row"><input type="text" id="zin" placeholder="z, e.g. 1.23 or −0.8" style="width:180px"><span id="zout" class="big"></span></div>
 <p class="step">Exam rule: round z to 2 dp. Φ(−z) = 1 − Φ(z). Right tail: 1 − Φ(z). Inverse: z₀.₉₀ = 1.2816 (table 1.28), z₀.₉₅ = 1.645, z₀.₉₇₅ = 1.96.</p>
-<div style="overflow-x:auto"><table class="tbl ztbl"><tr><th>z</th>${cols.map((c) => `<th>.0${c}</th>`).join('')}</tr>${ZROWS.map((r, i) => `<tr><th>${(i / 10).toFixed(1)}</th>${r.map((v) => `<td>${v.toFixed(4)}</td>`).join('')}</tr>`).join('')}</table></div></section>`;
+<div style="overflow-x:auto"><table class="tbl ztbl"><tr><th>z</th>${cols.map((c) => `<th>.0${c}</th>`).join('')}</tr>${ZROWS.map((r, i) => `<tr><th>${(i / 10).toFixed(1)}</th>${r.map((v) => `<td>${v.toFixed(4)}</td>`).join('')}</tr>`).join('')}</table></div></section>
+${window.TROWS ? `<section class="card noprint" style="margin-top:20px"><h2>t critical values</h2>
+<p class="step">Row = df (n − 1 for one-sample and paired; Welch df is supplied). One-sided 5% → 0.95 column; two-sided 5% → 0.975 column. Your exam table may label columns as upper-tail 0.05 / 0.025.</p>
+<div style="overflow-x:auto"><table class="tbl ztbl"><tr><th>df</th><th>t₀.₉₀</th><th>t₀.₉₅ (one-sided 5%)</th><th>t₀.₉₇₅ (two-sided 5%)</th></tr>${TROWS.map((r) => `<tr><th>${r[0]}</th>${r.slice(1).map((v) => `<td>${v.toFixed(3)}</td>`).join('')}</tr>`).join('')}</table></div></section>` : ''}`;
   }
 
   /* ========== PROGRESS ========== */
@@ -625,6 +687,14 @@ ${mh.length ? `<div class="card"><h2>Mock history</h2>${mh.map((x) => `<p class=
       case 'nt': prefs.nt = el.checked; savePrefs(); route(); break;
       case 'start': { const p = pool(); const n = prefs.count === 'all' ? p.length : Math.min(prefs.count, p.length); startSession(balancedPick(p, n).map((q) => q.id), prefs.mode, prefs.mfirst); break; }
       case 'practise-week': startSession(balancedPick(QS.filter((q) => q.wk === v && !isNT(q)), 15).map((q) => q.id), 'study', true); break;
+      case 'pp-wk': toggle(PP.wks, v); PP.wks.sort((a, b) => PAPER_WEEKS.indexOf(a) - PAPER_WEEKS.indexOf(b)); saveP(); route(); break;
+      case 'pp-wks': PP.wks = PAPER_WEEKS.filter((w) => v === 'all' || (v === 'mid' && +w.slice(1) <= 5) || (v === 'fin' && +w.slice(1) >= 8)); saveP(); route(); break;
+      case 'pp-view': PP.view = v; saveP(); route(); break;
+      case 'pp-open': { PP.open[v] = !PP.open[v]; const y = window.scrollY; route(); window.scrollTo(0, y); break; }
+      case 'pp-all': startSession(shuffle(paperPool()).map((q) => q.id), 'study', true); break;
+      case 'pp-timed': startSession(balancedPick(paperPool(), 20).map((q) => q.id), 'timed', true); break;
+      case 'pp-type': startSession(shuffle(paperPool().filter((q) => q.m[0] === v)).map((q) => q.id), 'study', true); break;
+      case 'pp-paper': startSession(paperPool().filter((q) => paperOf(q) === v).sort(byQnum).map((q) => q.id), 'study', true); break;
       case 'practise-method': startSession(shuffle(QS.filter((q) => q.m.includes(v))).map((q) => q.id), 'study', false); break;
       /* cram */
       case 'cram-do': {
@@ -678,10 +748,11 @@ ${mh.length ? `<div class="card"><h2>Mock history</h2>${mh.map((x) => `<p class=
       case 'dr-mfirst': D.mfirst = el.checked; route(); break;
       /* mock */
       case 'mock-start': {
-        const seed = v === 'rand' ? (Date.now() & 0xffffff) : +v; const p = buildPaper(seed);
-        M = { name: el.dataset.n, ids: p.ids, order: p.order, ans: {}, meth: {}, flag: {}, i: 0, start: Date.now(), done: false };
+        const seed = v === 'rand' ? (Date.now() & 0xffffff) : +v; const p = buildPaper(seed, mockExam);
+        M = { exam: mockExam, name: el.dataset.n, ids: p.ids, order: p.order, ans: {}, meth: {}, flag: {}, i: 0, start: Date.now(), done: false };
         saveM(); route(); break;
       }
+      case 'mock-exam': mockExam = v; store.set('mockExam', v); route(); break;
       case 'mock-choose': { const id = M.ids[M.i]; M.ans[id] = M.order[id][+v]; saveM(); route(); break; }
       case 'mock-prev': M.i--; saveM(); route(); break;
       case 'mock-next': M.i++; saveM(); route(); break;
