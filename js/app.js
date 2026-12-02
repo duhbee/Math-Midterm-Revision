@@ -128,7 +128,7 @@
     clearTimer();
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     const r = parts[0] || 'home';
-    const nav = { practice: 'home', method: 'notes' };
+    const nav = { practice: S && S.ml ? 'papers' : 'home', method: 'notes' };
     document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === (nav[r] || r)));
     const views = { home: viewHome, cram: viewCram, endless: viewEndless,finder: viewFinder, spot: viewSpot, notes: viewNotes, method: viewMethod, bank: viewBank, papers: viewPapers, practice: viewPractice, drills: viewDrills, mock: viewMock, sheet: viewSheet, progress: viewProgress };
     (views[r] || viewHome)(parts[1]);
@@ -408,6 +408,7 @@ ${o ? `<div class="explain"><b>Answer:</b> ${q.ans}${q.steps}</div>` : ''}</div>
 
   /* ========== PAST PAPERS (homework + in-class quizzes) ========== */
   const PAPER_SETS = ['hw', 'quiz', 'pop'];
+  const ML_TITLE = (p) => p === 'Midterm' ? 'Midterm Week 7' : /^Quiz \d/.test(p) ? p + ' Afternoon' : /^HW\d/.test(p) ? `Week ${p.slice(2)} Homework` : /^Pop Quiz W\d/.test(p) ? `Week ${p.match(/\d+/)[0]} Pop Quiz` : p;
   const PAPER_ORDER = ['Pop Quiz W2', 'Pop Quiz W3', 'Quiz 1', 'Midterm', 'Pop Quiz W9', 'Pop Quiz W10', 'Quiz 2'];
   const paperOf = (q) => q.src.replace(/ Q\d.*$/, '');
   const paperRank = (p) => { const i = PAPER_ORDER.indexOf(p); return i >= 0 ? i : 100 + +((p.match(/\d+/) || [0])[0]); };
@@ -448,7 +449,7 @@ ${PP.open[p] ? qs.map(bankItem).join('') : ''}</div>`;
 <div class="row"><div class="seg">${PAPER_WEEKS.map(wkBtn).join('')}</div></div>
 <div class="row"><button class="btn ghost sm" data-act="pp-wks" data-v="all">All weeks</button><button class="btn ghost sm" data-act="pp-wks" data-v="mid">Weeks 1–5</button><button class="btn ghost sm" data-act="pp-wks" data-v="fin">Weeks 8–12</button><button class="btn ghost sm" data-act="pp-wks" data-v="none">Clear</button></div>
 <div class="row"><button class="btn" data-act="pp-all" ${list.length ? '' : 'disabled'}>Practise all ${list.length}, shuffled →</button><button class="btn ghost" data-act="pp-timed" ${list.length ? '' : 'disabled'}>Timed set of ${Math.min(20, list.length)} (5 min each)</button></div>
-<p class="step">You name the method first, then answer. Every answer shows the full working.</p></section>
+<p class="step">Same layout as Moodle. Press Check to see the answer and working.</p></section>
 <div class="row"><div class="seg"><button class="${PP.view === 'types' ? 'on' : ''}" data-act="pp-view" data-v="types">By question type (${types.length})</button><button class="${PP.view === 'papers' ? 'on' : ''}" data-act="pp-view" data-v="papers">By paper (${papers.length})</button></div></div>
 <div style="max-width:900px">${!list.length ? '<div class="empty">Pick at least one week.</div>' : PP.view === 'types'
     ? '<p class="lede">Most frequent first. A type that shows up 5+ times in your homework and quizzes is likely in the exam.</p>' + types.map(typeRow).join('')
@@ -459,15 +460,15 @@ ${PP.open[p] ? qs.map(bankItem).join('') : ''}</div>`;
   let S = store.get('sess', null);
   if (S && S.ids && S.ids.some((id) => !QQ[id])) S = null;
   const saveS = () => store.set('sess', S);
-  function startSession(ids, mode, mfirst) {
+  function startSession(ids, mode, mfirst, ml) {
     const r = rng(Date.now() & 0xffffffff);
-    S = { mode, mfirst, ids, i: 0, ans: {}, meth: {}, order: {}, mopts: {}, done: false, start: Date.now(), limit: mode === 'timed' ? ids.length * 300 : 0 };
+    S = { ml: ml ? true : false, title: ml || '', pend: {}, mode, mfirst, ids, i: 0, ans: {}, meth: {}, order: {}, mopts: {}, done: false, start: Date.now(), limit: mode === 'timed' ? ids.length * 300 : 0 };
     ids.forEach((id) => { const q = QQ[id]; if (q.kind === 'mcq') S.order[id] = optionOrder(q, r); S.mopts[id] = methodOpts(q, r); });
     saveS(); go('#/practice');
   }
   function viewPractice() {
     if (!S || !S.ids || !S.ids.length) { $app.innerHTML = `<div class="empty">No session running. <a href="#/">Start one from the desk</a>.</div>`; return; }
-    if (S.done) return practiceResults();
+    if (S.done) return practiceResults(); if (S.ml) return viewPracticeMoodle();
     const id = S.ids[S.i], q = QQ[id], chosen = S.ans[id], study = S.mode === 'study';
     const mDone = S.meth[id] != null, needM = S.mfirst && !mDone;
     const locked = study && chosen != null;
@@ -510,6 +511,53 @@ ${PP.open[p] ? qs.map(bankItem).join('') : ''}</div>`;
       return `<button class="${c}" data-act="jump" data-v="${k}">${k + 1}</button>`;
     }).join('')}</div>
  <p class="foot">Keys: 1–4 pick method · A–E choose answer · ← → move · Enter next</p></div>`;
+    if (S.mode === 'timed') startTimer(S.start, S.limit, () => finishPractice());
+    const inp = document.getElementById('numin'); if (inp && !locked) inp.focus();
+  }
+  /* Past-papers practice drawn in the Moodle quiz layout (same features as normal practice) */
+  function viewPracticeMoodle() {
+    const id = S.ids[S.i], q = QQ[id], chosen = S.ans[id], study = S.mode === 'study';
+    const mDone = S.meth[id] != null, needM = S.mfirst && !mDone, locked = study && chosen != null;
+    const ok = isRight(q, chosen), pend = (S.pend || {})[id];
+    const state = locked ? (ok ? 'Correct' : 'Incorrect') : chosen != null ? 'Answer saved' : 'Not yet answered';
+    const mark = locked ? `Mark ${ok ? '1.00' : '0.00'} out of 1.00` : 'Marked out of 1.00';
+    const radio = (name, k, checked, label, extra, cls, icon) => `<div class="r${k}${cls ? ' ' + cls : ''}"><input type="radio" name="${name}" id="${name}-${k}" ${checked ? 'checked' : ''} ${extra}><label for="${name}-${k}">${label}</label>${icon || ''}</div>`;
+    const tick = '<span class="ml-ic ok">✓</span>', cross = '<span class="ml-ic no">✗</span>';
+    let mpart = '';
+    if (S.mfirst) {
+      mpart = `<div class="ablock"><div class="prompt">Which method does this question need? Select one:</div><div class="answer">${S.mopts[id].map((m, k) => {
+        const right = q.m.includes(m), me = S.meth[id] === m;
+        return radio('m-' + id, k, me, `<span class="answernumber">${'abcd'[k]}. </span>${MT[m].name}`, mDone ? 'disabled' : `data-act="m-pick" data-v="${m}"`, mDone && me ? (right ? 'correct' : 'incorrect') : '', mDone && me ? (right ? tick : cross) : '');
+      }).join('')}</div></div>
+      ${mDone ? `<div class="outcome ml-mfb">${q.m.includes(S.meth[id]) ? 'Right method.' : `The method is: <b>${MT[q.m[0]].name}</b>.`} ${MT[q.m[0]].recipe[0]}</div>` : ''}`;
+    }
+    let apart = '';
+    if (!needM) {
+      if (q.kind === 'mcq') {
+        const sel = locked ? S.order[id].indexOf(chosen) : pend != null ? pend : chosen != null ? S.order[id].indexOf(chosen) : -1;
+        apart = `<div class="ablock"><div class="prompt">Select one:</div><div class="answer">${S.order[id].map((o, k) => {
+          const me = k === sel, isC = o === q.ans;
+          return radio('a-' + id, k, me, `<span class="answernumber">${'abcdef'[k]}. </span>${o}`, locked ? 'disabled' : study ? `data-act="ml-sel" data-v="${k}"` : `data-act="choose" data-v="${k}"`, locked && me ? (isC ? 'correct' : 'incorrect') : '', locked && me ? (isC ? tick : cross) : '');
+        }).join('')}</div></div>
+        ${study && !locked ? `<div class="ml-check"><button class="ml-bs" data-act="choose" data-v="${pend == null ? '' : pend}" ${pend == null ? 'disabled' : ''}>Check</button></div>` : ''}`;
+      } else {
+        apart = `<form class="ablock" data-act="num"><label for="numin">Answer: </label><input type="text" id="numin" class="ml-in" autocomplete="off" value="${esc(chosen || '')}" ${locked ? 'disabled' : ''}>${locked ? (ok ? tick : cross) : ''}
+        ${locked ? '' : `<div class="ml-check"><button class="ml-bs">${study ? 'Check' : 'Save'}</button></div>`}</form>`;
+      }
+    }
+    const last = S.i === S.ids.length - 1;
+    const boxes = S.ids.map((x, k) => {
+      let c = k === S.i ? ' cur' : '';
+      if (S.ans[x] != null) c += study ? (isRight(QQ[x], S.ans[x]) ? ' right' : ' wrong') : ' ans';
+      return `<button class="qn${c}" data-act="jump" data-v="${k}" title="Question ${k + 1}">${k + 1}</button>`;
+    }).join('');
+    $app.innerHTML = `<div class="ml"><div class="ml-page"><div class="ml-main">
+<nav class="ml-crumb"><a href="#/papers">Past papers</a> / ${esc(S.title || 'Practice')}</nav><h1>${esc(S.title || 'Practice')}</h1>
+<div class="que"><div class="info"><h3 class="no">Question <span class="qno">${S.i + 1}</span></h3><div class="state">${state}</div><div class="grade">${mark}</div></div>
+<div class="content"><div class="formulation"><div class="qtext">${q.text}</div>${mpart}${apart}</div>
+${locked ? `<div class="outcome"><div class="generalfeedback">${q.steps}</div><div class="rightanswer">The correct answer is: ${q.ans}</div></div>` : ''}</div></div>
+<div class="ml-btns">${S.i ? '<button class="ml-bs" data-act="prev">Previous page</button>' : '<span></span>'}${last ? `<button class="ml-bp" data-act="finish">Finish attempt ...</button>` : '<button class="ml-bp" data-act="next">Next page</button>'}</div></div>
+<aside class="ml-side">${S.mode === 'timed' ? '<div class="ml-timer">Time left <span id="tm">--:--</span></div>' : ''}<div class="ml-block"><h4>Quiz navigation</h4><div class="qns">${boxes}</div><button class="ml-link" data-act="finish">Finish attempt ...</button></div></aside></div></div>`;
     if (S.mode === 'timed') startTimer(S.start, S.limit, () => finishPractice());
     const inp = document.getElementById('numin'); if (inp && !locked) inp.focus();
   }
@@ -691,10 +739,11 @@ ${mh.length ? `<div class="card"><h2>Mock history</h2>${mh.map((x) => `<p class=
       case 'pp-wks': PP.wks = PAPER_WEEKS.filter((w) => v === 'all' || (v === 'mid' && +w.slice(1) <= 5) || (v === 'fin' && +w.slice(1) >= 8)); saveP(); route(); break;
       case 'pp-view': PP.view = v; saveP(); route(); break;
       case 'pp-open': { PP.open[v] = !PP.open[v]; const y = window.scrollY; route(); window.scrollTo(0, y); break; }
-      case 'pp-all': startSession(shuffle(paperPool()).map((q) => q.id), 'study', true); break;
-      case 'pp-timed': startSession(balancedPick(paperPool(), 20).map((q) => q.id), 'timed', true); break;
-      case 'pp-type': startSession(shuffle(paperPool().filter((q) => q.m[0] === v)).map((q) => q.id), 'study', true); break;
-      case 'pp-paper': startSession(paperPool().filter((q) => paperOf(q) === v).sort(byQnum).map((q) => q.id), 'study', true); break;
+      case 'pp-all': startSession(shuffle(paperPool()).map((q) => q.id), 'study', false, 'All past-paper questions'); break;
+      case 'pp-timed': startSession(balancedPick(paperPool(), 20).map((q) => q.id), 'timed', false, 'Timed set'); break;
+      case 'pp-type': startSession(shuffle(paperPool().filter((q) => q.m[0] === v)).map((q) => q.id), 'study', false, MT[v].name); break;
+      case 'pp-paper': startSession(paperPool().filter((q) => paperOf(q) === v).sort(byQnum).map((q) => q.id), 'study', false, ML_TITLE(v)); break;
+      case 'ml-sel': { const id = S.ids[S.i]; S.pend = S.pend || {}; S.pend[id] = +v; saveS(); const b = document.querySelector('.ml-check button'); if (b) { b.disabled = false; b.dataset.v = v; } break; }
       case 'practise-method': startSession(shuffle(QS.filter((q) => q.m.includes(v))).map((q) => q.id), 'study', false); break;
       /* cram */
       case 'cram-do': {
@@ -768,7 +817,7 @@ ${mh.length ? `<div class="card"><h2>Mock history</h2>${mh.map((x) => `<p class=
       /* progress */
       case 'drill-wrong': startSession(shuffle(Object.keys(hist).filter((id) => QQ[id] && !hist[id].last)), 'study', true); break;
       case 'reset-all':
-        if (confirm('Erase all answers, method stats and mock history on this device?')) { ['hist', 'mhist', 'conf', 'mockHist', 'sess', 'mock', 'cram', 'endless'].forEach(store.del); location.reload(); }
+        if (confirm('Erase all answers, method stats and mock history on this device?')) { ['hist', 'mhist', 'conf', 'mockHist', 'sess', 'mock', 'cram', 'endless', 'papers'].forEach(store.del); location.reload(); }
         break;
     }
   });
